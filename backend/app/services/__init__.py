@@ -14,6 +14,7 @@ from app.services.deadline import DeadlineService
 from app.services.amendment import AmendmentService
 from app.services.keyword import KeywordService
 from app.services.train_data import TrainDataService
+from app.services.import_batch import ImportBatchService
 from app.services.compare import CompareService
 from app.services.statute import StatuteService
 from app.services.feedback import FeedbackService
@@ -36,6 +37,7 @@ SERVICES: dict[str, BaseModuleService] = {
     "amendment": AmendmentService(),
     "keyword": KeywordService(),
     "train_data": TrainDataService(),
+    "import_batch": ImportBatchService(),
     "compare": CompareService(),
     "statute": StatuteService(),
     "feedback": FeedbackService(),

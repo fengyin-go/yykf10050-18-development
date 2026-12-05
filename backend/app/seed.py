@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 SEED_ROWS: dict[str, list[dict[str, Any]]] = {
+    "import_batch": [],
     "contract": [{'id': 1,
   'status': '草稿',
   'pending': True,

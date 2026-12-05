@@ -68,3 +68,73 @@ export async function loadOverview(): Promise<OverviewResult> {
   if (!response.ok) throw new Error('运营概览读取失败')
   return await response.json()
 }
+
+export type ImportResult = {
+  ok: boolean
+  message: string
+  entry?: {
+    batch?: EntryRow | null
+    summary?: Record<string, number>
+    reused?: boolean
+    items?: Record<string, unknown>[]
+  } | null
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = ''
+  const chunk = 0x8000
+  for (let index = 0; index < bytes.length; index += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunk))
+  }
+  return btoa(binary)
+}
+
+export async function importOfflineLabels(
+  file: File,
+  sourceReview: string,
+  operator: string,
+): Promise<ImportResult> {
+  const content_base64 = bytesToBase64(new Uint8Array(await file.arrayBuffer()))
+  const response = await request('/api/train_data/import', {
+    method: 'POST',
+    body: JSON.stringify({ filename: file.name, content_base64, source_review: sourceReview, operator }),
+  })
+  return await response.json()
+}
+
+export async function acceptTrainData(
+  batchNumber?: string,
+): Promise<ImportResult> {
+  const query = batchNumber ? `?batch_number=${encodeURIComponent(batchNumber)}` : ''
+  const response = await request(`/api/train_data/accept${query}`, { method: 'POST' })
+  return await response.json()
+}
+
+export async function loadSourceRows(
+  params: Record<string, string>,
+): Promise<{ items: Record<string, unknown>[]; total: number }> {
+  const response = await request(`/api/train_data/source?${new URLSearchParams(params)}`)
+  if (!response.ok) throw new Error('来源凭据读取失败')
+  return await response.json()
+}
+
+export type EvidenceRow = {
+  file_row: Record<string, unknown>
+  online_confirmation: Record<string, unknown>
+  consistent: boolean
+  differences: string[]
+  current_state: string
+  can_adopt: boolean
+}
+
+export type EvidenceResult = {
+  feedback: EntryRow
+  file_rows: EvidenceRow[]
+  summary: Record<string, number>
+}
+
+export async function loadFeedbackEvidence(id: number): Promise<EvidenceResult> {
+  const response = await request(`/api/feedback/${id}/evidence`)
+  if (!response.ok) throw new Error('纠错依据读取失败')
+  return await response.json()
+}

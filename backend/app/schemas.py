@@ -29,3 +29,13 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+
+
+class OfflineImportPayload(BaseModel):
+    """离线标注文件：优先使用原始字节的 base64，便于按字节去重。"""
+
+    filename: str = "离线标注文件"
+    content_base64: str | None = None
+    text: str | None = None
+    source_review: str | None = None
+    operator: str | None = None

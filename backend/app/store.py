@@ -32,15 +32,45 @@ class Store:
 
     @contextmanager
     def edit(self, module):
+        with self.edit_many(module):
+            yield
+
+    @contextmanager
+    def edit_many(self, *modules):
+        """Hold one write transaction over several modules.
+
+        Import writes the batch record and the sample rows together, and a
+        feedback confirmation may update both feedback and the samples that
+        reference it.  Taking a single snapshot keeps those changes atomic.
+        Nested calls join the transaction already open in this context
+        instead of opening a second one (SQLite would refuse the nested
+        BEGIN IMMEDIATE).
+        """
+        names = list(dict.fromkeys(modules))
+        active = self.active.get()
+        if active is not None:
+            db, records, tracked = active
+            for name in names:
+                if name not in records:
+                    records[name] = self.read(db, name)
+                if name not in tracked:
+                    tracked.append(name)
+            yield records
+            return
+
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            records = self.read(db, module)
-            token = self.active.set((db, module, records))
+            tracked = list(names)
+            records = {name: self.read(db, name) for name in names}
+            token = self.active.set((db, records, tracked))
             try:
-                yield
-                db.execute(
+                yield records
+                db.executemany(
                     "UPDATE modules SET records=? WHERE name=?",
-                    (json.dumps(records, ensure_ascii=False), module),
+                    [
+                        (json.dumps(records[name], ensure_ascii=False), name)
+                        for name in tracked
+                    ],
                 )
             finally:
                 self.active.reset(token)
@@ -58,8 +88,8 @@ class Store:
     def rows(self, module):
         active = self.active.get()
         if active:
-            db, current, records = active
-            return records if module == current else self.read(db, module)
+            db, records, _tracked = active
+            return records[module] if module in records else self.read(db, module)
         with closing(self.connect()) as db:
             return self.read(db, module)
 
